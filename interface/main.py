@@ -33,9 +33,10 @@ FINAL_COLS = 10
 
 VOLTAGE = 2.5
 
-NEURON_COUNT = 100
-TRAIN_BATCH_SIZE = 6000
-TEST_BATCH_SIZE = 1000
+NEURON_COUNT = 400
+WEIGHT_COUNT = 1200
+TRAIN_BATCH_SIZE = 60000
+TEST_BATCH_SIZE = 10000
 
 MAX_ITERATION = 400
 
@@ -458,130 +459,140 @@ current_state = np.zeros((NEURON_COUNT, 1))
 
 # Intern weights
 # weight_reservoir = rng.normal(0, 1, size=(NEURON_COUNT, NEURON_COUNT))
-# pd.DataFrame(weight_reservoir).to_csv(
-#     "assets/weight_reservoir.csv", index=False, header=False
-# )
-weight_reservoir = pd.read_csv(
-    "assets/weight_reservoir_treated.csv", header=None
-).values
+# weight_reservoir = np.where(np.abs(weight_reservoir) < 2, 0, weight_reservoir)
+
+# make a fully connected graph with 400 nodes and 1200 edges, with random weights
+weight_reservoir = np.zeros((NEURON_COUNT, NEURON_COUNT))
+edges = rng.choice(NEURON_COUNT * NEURON_COUNT, size=WEIGHT_COUNT, replace=False)
+for edge in edges:
+    i = edge // NEURON_COUNT
+    j = edge % NEURON_COUNT
+    weight_reservoir[i][j] = rng.normal(0, 1)
+
+pd.DataFrame(weight_reservoir).to_csv(
+    "assets/weight_reservoir.csv", index=False, header=False
+)
+pd.DataFrame(weight_reservoir).to_csv(
+    "assets/weight_reservoir_treated.csv", index=False, header=False
+)
 
 # Readout weights
-# weight_output = rng.normal(0, 1, size=(10, NEURON_COUNT))
+weight_output = rng.normal(0, 1, size=(10, NEURON_COUNT))
 
-# sum_matrix = np.ones_like(current_state) @ (
-#     np.ones_like(current_state).T @ abs(weight_reservoir)
-# )
-# sum_matrix = (lambda x: 1 / x)(sum_matrix)
-# normalized_reservoir = sum_matrix * weight_reservoir
+sum_matrix = np.ones_like(current_state) @ (
+    np.ones_like(current_state).T @ abs(weight_reservoir)
+)
+sum_matrix = 1.0 / np.maximum(sum_matrix, 1e-12)
+normalized_reservoir = sum_matrix * weight_reservoir
 
-# true_results = []
-# states = []
+true_results = []
+states = []
 
-# images, labels = get_images_batch(TRAIN_BATCH_SIZE, rng=rng)
+images, labels = get_images_batch(TRAIN_BATCH_SIZE, rng=rng)
 
-# time_to_train = time.time()
+time_to_train = time.time()
 
-# weight_output, bias_output, current_state, scaler, pca = run_reservoir(
-#     images,
-#     labels,
-#     normalized_reservoir,
-#     current_state,
-#     weight_input,
-#     weight_output,
-#     zeros_flush,
-#     neuron_count=NEURON_COUNT,
-#     k=K,
-#     beta=BETA,
-#     tau=TAU,
-#     time_resolution=TIME_RESOLUTION,
-#     final_cols=FINAL_COLS,
-# )
+weight_output, bias_output, current_state, scaler, pca = run_reservoir(
+    images,
+    labels,
+    normalized_reservoir,
+    current_state,
+    weight_input,
+    weight_output,
+    zeros_flush,
+    neuron_count=NEURON_COUNT,
+    k=K,
+    beta=BETA,
+    tau=TAU,
+    time_resolution=TIME_RESOLUTION,
+    final_cols=FINAL_COLS,
+)
 
-# time_to_train = time.time() - time_to_train
+time_to_train = time.time() - time_to_train
 
-# images_test, labels_test = get_images_batch(TEST_BATCH_SIZE, mode="TEST", rng=rng)
+images_test, labels_test = get_images_batch(TEST_BATCH_SIZE, mode="TEST", rng=rng)
 
-# correct_predictions_count, confusion_matrix = run_reservoir(
-#     images_test,
-#     labels_test,
-#     normalized_reservoir,
-#     current_state,
-#     weight_input,
-#     weight_output,
-#     zeros_flush,
-#     bias_output=bias_output,
-#     mode="TEST",
-#     neuron_count=NEURON_COUNT,
-#     k=K,
-#     beta=BETA,
-#     tau=TAU,
-#     time_resolution=TIME_RESOLUTION,
-#     final_cols=FINAL_COLS,
-#     scaler=scaler,
-#     pca=pca,
-# )
+correct_predictions_count, confusion_matrix = run_reservoir(
+    images_test,
+    labels_test,
+    normalized_reservoir,
+    current_state,
+    weight_input,
+    weight_output,
+    zeros_flush,
+    bias_output=bias_output,
+    mode="TEST",
+    neuron_count=NEURON_COUNT,
+    k=K,
+    beta=BETA,
+    tau=TAU,
+    time_resolution=TIME_RESOLUTION,
+    final_cols=FINAL_COLS,
+    scaler=scaler,
+    pca=pca,
+)
 
-# print(f"""-------------------------
-# VARIABLES:
+print(f"""-------------------------
+VARIABLES:
 
-# Beta = {BETA}
-# Tau = {TAU}
-# K = {K}
+Beta = {BETA}
+Tau = {TAU}
+K = {K}
 
-# Neuron count = {NEURON_COUNT}
+Neuron count = {NEURON_COUNT}
 
-# Flush time = {FLUSH_TIME}
+Flush time = {FLUSH_TIME}
 
-# Train batch size = {TRAIN_BATCH_SIZE}
-# Test batch size = {TEST_BATCH_SIZE}
+Train batch size = {TRAIN_BATCH_SIZE}
+Test batch size = {TEST_BATCH_SIZE}
 
-# Image threshold = {IMAGE_THRESHOLD}
+Image threshold = {IMAGE_THRESHOLD}
 
-# Time to train = {time_to_train:.2f}s
+Time to train = {time_to_train:.2f}s
 
-# -------------------------
-# ACCURACY:
-# """)
-# print(
-#     f"{correct_predictions_count} / {len(labels_test)} : {100*(correct_predictions_count/len(labels_test)):.2f} %"
-# )
+-------------------------
+ACCURACY:
+""")
+print(
+    f"{correct_predictions_count} / {len(labels_test)} : {100*(correct_predictions_count/len(labels_test)):.2f} %"
+)
 
-# plt.matshow(confusion_matrix)
-# plt.colorbar()
-# plt.xlabel("Rótulo esperado")
-# plt.ylabel("Rótulo predito")
-# plt.xticks(np.arange(confusion_matrix.shape[0]))
-# plt.yticks(np.arange(confusion_matrix.shape[1]))
-# plt.savefig("assets/confusion_matrix.png", dpi=300, bbox_inches="tight")
-# plt.show()
+plt.matshow(confusion_matrix)
+plt.colorbar()
+plt.xlabel("Rótulo esperado")
+plt.ylabel("Rótulo predito")
+plt.xticks(np.arange(confusion_matrix.shape[0]))
+plt.yticks(np.arange(confusion_matrix.shape[1]))
+plt.savefig("assets/confusion_matrix.png", dpi=300, bbox_inches="tight")
+plt.show()
 
-# disp = ConfusionMatrixDisplay(confusion_matrix=confusion_matrix)
+disp = ConfusionMatrixDisplay(confusion_matrix=confusion_matrix)
 
-# # values_format 控制数字格式，text_kw 控制字体大小
-# disp.plot(cmap="viridis", values_format=".2f", text_kw={"fontsize": 8})
+# values_format 控制数字格式，text_kw 控制字体大小
+disp.plot(cmap="viridis", values_format=".2f", text_kw={"fontsize": 8})
 
-# plt.xlabel("Rótulo esperado")
-# plt.ylabel("Rótulo predito")
+plt.xlabel("Rótulo esperado")
+plt.ylabel("Rótulo predito")
 
-# plt.savefig("assets/confusion_matrix.png", dpi=300, bbox_inches="tight")
-# plt.show()
+plt.savefig("assets/confusion_matrix.png", dpi=300, bbox_inches="tight")
+plt.show()
 
 
-# # put weight_output, bias_output, current_state, scaler, pca, correct_predictions_count, confusion_matrix in a pickle file
-# with open("assets/reservoir_params.pkl", "wb") as f:
-#     pickle.dump(
-#         {
-#             "weight_output": weight_output,
-#             "bias_output": bias_output,
-#             "current_state": current_state,
-#             "scaler": scaler,
-#             "pca": pca,
-#             "correct_predictions_count": correct_predictions_count,
-#             "confusion_matrix": confusion_matrix,
-#         },
-#         f,
-#     )
+# put weight_output, bias_output, current_state, scaler, pca, correct_predictions_count, confusion_matrix in a pickle file
+with open("assets/reservoir_params.pkl", "wb") as f:
+    pickle.dump(
+        {
+            "weight_output": weight_output,
+            "bias_output": bias_output,
+            "current_state": current_state,
+            "scaler": scaler,
+            "pca": pca,
+            "correct_predictions_count": correct_predictions_count,
+            "confusion_matrix": confusion_matrix,
+        },
+        f,
+    )
 
 # read the pickle file
-with open("assets/reservoir_params.pkl", "rb") as f:
-    params = pickle.load(f)
+# with open("assets/reservoir_params.pkl", "rb") as f:
+#     params = pickle.load(f)

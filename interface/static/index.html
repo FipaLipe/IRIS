@@ -1,0 +1,1263 @@
+<!-- @format -->
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Computação de Reservatório com IGTs</title>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --text: #222222;
+        --accent: #2a7fd4;
+        --accent-neg: #d9480f;
+        --border: #cccccc;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        height: 100vh;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      h1 {
+        font-size: 1.2rem;
+        padding: 10px 20px;
+        border-bottom: 1px solid var(--border);
+        text-align: center;
+        flex-shrink: 0;
+      }
+      .main-grid {
+        display: grid;
+        grid-template-columns: 280px 1fr 320px;
+        gap: 16px;
+        padding: 16px;
+        flex: 1;
+        overflow: hidden;
+      }
+      .panel {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        background: #fafafa;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .panel-title {
+        font-weight: 600;
+        margin-bottom: 10px;
+        font-size: 1rem;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 6px;
+        flex-shrink: 0;
+      }
+      .panel-content {
+        flex: 1;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .input-area {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+      #drawCanvas {
+        width: 252px;
+        height: 252px;
+        image-rendering: pixelated;
+        border: 1px solid var(--border);
+        background: #000;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      .btn-row {
+        display: flex;
+        gap: 10px;
+      }
+      button {
+        padding: 6px 16px;
+        font-size: 0.9rem;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        background: #fff;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      button:hover:not(:disabled) {
+        background: #f0f0f0;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      button.primary {
+        background: var(--accent);
+        color: #fff;
+        border-color: var(--accent);
+      }
+      button.primary:hover:not(:disabled) {
+        background: #1a6fb4;
+      }
+      button.mini {
+        padding: 3px 10px;
+        font-size: 0.78rem;
+      }
+      .error-msg {
+        color: var(--accent-neg);
+        font-size: 0.85rem;
+        min-height: 1.1em;
+        text-align: center;
+      }
+
+      .bin-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+      }
+      .bin-canvas {
+        width: 120px;
+        height: 120px;
+        image-rendering: pixelated;
+        border: 1px solid var(--border);
+        background: #000;
+      }
+      .bin-arrow {
+        font-size: 1.2rem;
+        color: #666;
+      }
+
+      .pulse-section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .pulse-oscilloscope {
+        width: 100%;
+        height: 80px;
+        background: #f9f9f9;
+        border: 1px solid var(--border);
+        position: relative;
+        overflow: hidden;
+      }
+      .pulse-line {
+        position: absolute;
+        bottom: 0;
+        width: 2px;
+        background: var(--accent);
+        transition: height 0.05s linear;
+      }
+      .pulse-oscilloscope-label {
+        font-size: 0.75rem;
+        color: #666;
+        text-align: center;
+      }
+
+      .network-area {
+        position: relative;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+      #networkCanvas {
+        width: 100%;
+        flex: 1;
+        min-height: 0;
+        background: #fff;
+        border: 1px solid var(--border);
+        display: block;
+        cursor: crosshair;
+      }
+      .network-info {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.85rem;
+        color: #555;
+        margin-bottom: 6px;
+        flex-shrink: 0;
+      }
+
+      .scrub-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 8px;
+        flex-shrink: 0;
+      }
+      .scrub-row input[type="range"] {
+        flex: 1;
+        accent-color: var(--accent);
+      }
+      .scrub-row input[type="range"]:disabled {
+        opacity: 0.35;
+      }
+      #sliderLabel {
+        font-size: 0.78rem;
+        color: #555;
+        font-family: monospace;
+        min-width: 92px;
+        text-align: right;
+      }
+
+      .legend {
+        display: flex;
+        gap: 12px;
+        font-size: 0.75rem;
+        margin-top: 6px;
+        flex-wrap: wrap;
+        flex-shrink: 0;
+      }
+      .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .legend-color {
+        width: 14px;
+        height: 3px;
+        border-radius: 2px;
+      }
+
+      .result-area {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+      }
+      .prediction-digit {
+        font-size: 3.5rem;
+        font-weight: 700;
+        color: var(--accent);
+      }
+      .logits-container {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        width: 100%;
+      }
+      .logit-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.85rem;
+      }
+      .logit-label {
+        width: 18px;
+        text-align: right;
+        font-weight: 600;
+      }
+      .logit-bar-container {
+        flex: 1;
+        height: 14px;
+        background: #eee;
+        border-radius: 7px;
+        position: relative;
+        overflow: hidden;
+        display: flex;
+      }
+      .logit-bar-negative {
+        position: absolute;
+        right: 50%;
+        height: 100%;
+        background: var(--accent-neg);
+        border-radius: 7px 0 0 7px;
+        transition: width 0.3s;
+      }
+      .logit-bar-positive {
+        position: absolute;
+        left: 50%;
+        height: 100%;
+        background: var(--accent);
+        border-radius: 0 7px 7px 0;
+        transition: width 0.3s;
+      }
+      .logit-value {
+        width: 50px;
+        text-align: left;
+        font-family: monospace;
+        font-size: 0.8rem;
+      }
+      .logit-row.max .logit-label {
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      #tooltip {
+        position: absolute;
+        pointer-events: none;
+        background: rgba(15, 20, 30, 0.94);
+        color: #fff;
+        padding: 8px 12px;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        font-family: system-ui, sans-serif;
+        white-space: nowrap;
+        display: none;
+        z-index: 100;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        min-width: 160px;
+      }
+      #tooltip .tt-label {
+        color: #9aa;
+        font-size: 0.72rem;
+        margin-bottom: 2px;
+        letter-spacing: 0.02em;
+      }
+      #tooltip .tt-value {
+        font-weight: 600;
+        font-size: 1rem;
+        font-family: "SF Mono", "Consolas", monospace;
+        color: #fff;
+        margin-bottom: 6px;
+      }
+      #tooltip .tt-spark-label {
+        color: #778;
+        font-size: 0.65rem;
+        margin-bottom: 3px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+      #tooltip canvas {
+        display: block;
+        background: rgba(0, 0, 0, 0.3);
+        border-radius: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Reconhecimento de Dígitos com Reservatório de IGTs</h1>
+    <div class="main-grid">
+      <div class="panel">
+        <div class="panel-title">Entrada</div>
+        <div class="panel-content">
+          <div class="input-area">
+            <canvas id="drawCanvas" width="28" height="28"></canvas>
+            <div class="btn-row">
+              <button id="btnClear">Limpar</button>
+              <button id="btnSend" class="primary">Enviar</button>
+            </div>
+            <div id="errorMsg" class="error-msg"></div>
+          </div>
+          <div class="bin-row">
+            <canvas
+              id="grayCanvas"
+              class="bin-canvas"
+              width="28"
+              height="28"
+            ></canvas>
+            <div class="bin-arrow">→</div>
+            <canvas
+              id="binaryCanvas"
+              class="bin-canvas"
+              width="28"
+              height="28"
+            ></canvas>
+          </div>
+          <div style="font-size: 0.75rem; color: #666; text-align: center">
+            Binarização (limiar 90)
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Reservatório</div>
+        <div class="panel-content">
+          <div class="pulse-section">
+            <div class="pulse-oscilloscope" id="pulseOscilloscope"></div>
+            <div class="pulse-oscilloscope-label">
+              Trem de pulsos (canal com mais atividade)
+            </div>
+          </div>
+          <div class="network-area">
+            <div class="network-info">
+              <span id="stepInfo">Aguardando...</span>
+              <span id="phaseInfo">Fase: idle</span>
+            </div>
+            <canvas id="networkCanvas"></canvas>
+            <div id="tooltip">
+              <div class="tt-label"></div>
+              <div class="tt-value"></div>
+              <div class="tt-spark-label">Evolução da corrente (66 passos)</div>
+              <canvas id="ttSparkline" width="180" height="44"></canvas>
+            </div>
+            <div class="scrub-row">
+              <button
+                id="btnLayout"
+                class="mini"
+                title="Troca o layout de visualização"
+              >
+                Layout: Spring
+              </button>
+              <input
+                type="range"
+                id="timeSlider"
+                min="0"
+                max="65"
+                value="0"
+                step="1"
+                disabled
+              />
+              <span id="sliderLabel">Passo 1/66</span>
+            </div>
+            <div class="legend">
+              <div class="legend-item">
+                <div class="legend-color" style="background: #2a7fd4"></div>
+                Peso positivo
+              </div>
+              <div class="legend-item">
+                <div class="legend-color" style="background: #d9480f"></div>
+                Peso negativo
+              </div>
+              <div class="legend-item">
+                <div class="legend-color" style="background: #888"></div>
+                Nó inativo
+              </div>
+              <div class="legend-item">
+                <div class="legend-color" style="background: #2a7fd4"></div>
+                Nó ativo
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Resultado</div>
+        <div class="panel-content">
+          <div class="result-area">
+            <div id="predictionDigit" class="prediction-digit">-</div>
+            <div id="logitsContainer" class="logits-container"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const BRUSH = 2;
+      const STEP_MS = parseInt(
+        new URLSearchParams(location.search).get("step") || "150",
+      );
+      const BINARIZATION_MS = 1000;
+      const PULSE_SCAN_MS = 2500;
+      const EDGE_CULL = parseFloat(
+        new URLSearchParams(location.search).get("cull") || "0.06",
+      );
+      const INPUT_WAVEFORM_CULL = 0.02; // reduzido para mostrar mais sinapses de entrada
+
+      let state = "idle",
+        abortController = null,
+        networkData = null,
+        traceData = null,
+        animFrameId = null,
+        animStartTime = 0;
+      let currentStep = 0;
+      let scrubMode = false;
+      let layoutName = "layout";
+      let layoutScale = 1.0; // fator de compactação (1.0 = original, 0.5 = metade do tamanho)
+
+      const drawCanvas = document.getElementById("drawCanvas"),
+        ctxDraw = drawCanvas.getContext("2d");
+      const btnClear = document.getElementById("btnClear"),
+        btnSend = document.getElementById("btnSend"),
+        errorMsg = document.getElementById("errorMsg");
+      const grayCanvas = document.getElementById("grayCanvas"),
+        ctxGray = grayCanvas.getContext("2d");
+      const binaryCanvas = document.getElementById("binaryCanvas"),
+        ctxBinary = binaryCanvas.getContext("2d");
+      const pulseOscilloscope = document.getElementById("pulseOscilloscope");
+      const networkCanvas = document.getElementById("networkCanvas"),
+        ctxNet = networkCanvas.getContext("2d");
+      const stepInfo = document.getElementById("stepInfo"),
+        phaseInfo = document.getElementById("phaseInfo");
+      const predictionDigit = document.getElementById("predictionDigit"),
+        logitsContainer = document.getElementById("logitsContainer");
+      const tooltip = document.getElementById("tooltip");
+      const ttSparkline = document.getElementById("ttSparkline"),
+        ctxSpark = ttSparkline.getContext("2d");
+      const timeSlider = document.getElementById("timeSlider"),
+        sliderLabel = document.getElementById("sliderLabel");
+      const btnLayout = document.getElementById("btnLayout");
+      const scaleSlider = document.getElementById("scaleSlider"),
+        scaleLabel = document.getElementById("scaleLabel");
+
+      function L() {
+        const base =
+          networkData && networkData[layoutName]
+            ? networkData[layoutName]
+            : networkData.layout;
+        // Aplica escala: centraliza em (0.5, 0.5) e multiplica
+        if (layoutScale === 1.0) return base;
+        return base.map(([x, y]) => [
+          0.5 + (x - 0.5) * layoutScale,
+          0.5 + (y - 0.5) * layoutScale,
+        ]);
+      }
+
+      function init() {
+        ctxDraw.fillStyle = "#000";
+        ctxDraw.fillRect(0, 0, 28, 28);
+        logitsContainer.innerHTML = "";
+        for (let i = 0; i < 10; i++) {
+          const row = document.createElement("div");
+          row.className = "logit-row";
+          row.id = `logit-row-${i}`;
+          row.innerHTML = `<div class="logit-label">${i}</div><div class="logit-bar-container"><div class="logit-bar-negative" id="logit-neg-${i}" style="width:0%"></div><div class="logit-bar-positive" id="logit-pos-${i}" style="width:0%"></div></div><div class="logit-value" id="logit-val-${i}">0.00</div>`;
+          logitsContainer.appendChild(row);
+        }
+        fetch("/api/network")
+          .then((r) => r.json())
+          .then((data) => {
+            networkData = data;
+            resizeNetworkCanvas();
+          })
+          .catch(console.error);
+        setupDrawing();
+        setupTooltip();
+        setupScrub();
+        setupScaleSlider();
+      }
+
+      function setupScaleSlider() {
+        scaleSlider.addEventListener("input", () => {
+          layoutScale = parseFloat(scaleSlider.value);
+          scaleLabel.textContent = layoutScale.toFixed(2);
+          if (traceData) renderStep(currentStep);
+        });
+      }
+
+      function resizeNetworkCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = networkCanvas.getBoundingClientRect();
+        networkCanvas.width = Math.max(1, rect.width) * dpr;
+        networkCanvas.height = Math.max(1, rect.height) * dpr;
+        ctxNet.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener("resize", () => {
+        if (networkData) {
+          resizeNetworkCanvas();
+          if (traceData) renderStep(currentStep);
+        }
+      });
+
+      let isDrawing = false,
+        lastX = 0,
+        lastY = 0;
+      function setupDrawing() {
+        drawCanvas.addEventListener("pointerdown", (e) => {
+          if (state !== "idle") return;
+          isDrawing = true;
+          drawCanvas.setPointerCapture(e.pointerId);
+          const rect = drawCanvas.getBoundingClientRect();
+          lastX = (e.clientX - rect.left) * (28 / rect.width);
+          lastY = (e.clientY - rect.top) * (28 / rect.height);
+        });
+        drawCanvas.addEventListener("pointermove", (e) => {
+          if (!isDrawing || state !== "idle") return;
+          const rect = drawCanvas.getBoundingClientRect();
+          const x = (e.clientX - rect.left) * (28 / rect.width),
+            y = (e.clientY - rect.top) * (28 / rect.height);
+          ctxDraw.strokeStyle = "#fff";
+          ctxDraw.lineWidth = BRUSH;
+          ctxDraw.lineCap = "round";
+          ctxDraw.lineJoin = "round";
+          ctxDraw.beginPath();
+          ctxDraw.moveTo(lastX, lastY);
+          ctxDraw.lineTo(x, y);
+          ctxDraw.stroke();
+          lastX = x;
+          lastY = y;
+        });
+        drawCanvas.addEventListener("pointerup", (e) => {
+          isDrawing = false;
+          drawCanvas.releasePointerCapture(e.pointerId);
+        });
+        drawCanvas.addEventListener("pointercancel", () => {
+          isDrawing = false;
+        });
+      }
+
+      function clearCanvas() {
+        cancelAnimationFrame(animFrameId);
+        state = "idle";
+        scrubMode = false;
+        ctxDraw.fillStyle = "#000";
+        ctxDraw.fillRect(0, 0, 28, 28);
+        ctxGray.clearRect(0, 0, 28, 28);
+        ctxBinary.clearRect(0, 0, 28, 28);
+        pulseOscilloscope.innerHTML = "";
+        ctxNet.clearRect(0, 0, networkCanvas.width, networkCanvas.height);
+        stepInfo.textContent = "Aguardando...";
+        phaseInfo.textContent = "Fase: idle";
+        predictionDigit.textContent = "-";
+        document
+          .querySelectorAll(".logit-bar-negative, .logit-bar-positive")
+          .forEach((b) => (b.style.width = "0%"));
+        document
+          .querySelectorAll(".logit-value")
+          .forEach((v) => (v.textContent = "0.00"));
+        document
+          .querySelectorAll(".logit-row")
+          .forEach((r) => r.classList.remove("max"));
+        errorMsg.textContent = "";
+        btnSend.disabled = false;
+        window.cRef = null;
+        window.cRefIn = null;
+        window.sRef = null;
+        window.wRef = null;
+        tooltip.style.display = "none";
+        timeSlider.value = 0;
+        timeSlider.disabled = true;
+        sliderLabel.textContent = "Passo 1/66";
+      }
+      btnClear.addEventListener("click", clearCanvas);
+
+      btnSend.addEventListener("click", async () => {
+        if (state !== "idle") return;
+        const imageData = ctxDraw.getImageData(0, 0, 28, 28);
+        const pixels = [];
+        for (let i = 0; i < 28 * 28; i++) pixels.push(imageData.data[i * 4]);
+
+        state = "enviando";
+        btnSend.disabled = true;
+        errorMsg.textContent = "Processando...";
+        scrubMode = false;
+        timeSlider.disabled = true;
+        abortController = new AbortController();
+        try {
+          const res = await fetch("/api/infer", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pixels }),
+            signal: abortController.signal,
+          });
+          if (!res.ok) {
+            const err = await res.json();
+            errorMsg.textContent =
+              res.status === 400 && err.error === "desenho vazio"
+                ? "Desenho vazio. Por favor, desenhe um dígito."
+                : "Erro: " + (err.error || "Falha");
+            state = "idle";
+            btnSend.disabled = false;
+            return;
+          }
+          traceData = await res.json();
+          errorMsg.textContent = "";
+          window.cRef = null;
+          window.cRefIn = null;
+          window.sRef = null;
+          window.wRef = null;
+          runAnimation();
+        } catch (err) {
+          errorMsg.textContent =
+            err.name === "AbortError" ? "Cancelado." : "Erro de rede.";
+          state = "idle";
+          btnSend.disabled = false;
+        }
+      });
+
+      function runAnimation() {
+        state = "binarizacao";
+        const grayFlat = traceData.gray.flatMap((row) => row);
+        const binaryFlat = traceData.binary.flatMap((row) => row);
+        const grayImg = new ImageData(28, 28),
+          binaryImg = new ImageData(28, 28);
+        for (let i = 0; i < 28 * 28; i++) {
+          const v = grayFlat[i];
+          grayImg.data[i * 4] = v;
+          grayImg.data[i * 4 + 1] = v;
+          grayImg.data[i * 4 + 2] = v;
+          grayImg.data[i * 4 + 3] = 255;
+          const bv = binaryFlat[i] * 255;
+          binaryImg.data[i * 4] = bv;
+          binaryImg.data[i * 4 + 1] = bv;
+          binaryImg.data[i * 4 + 2] = bv;
+          binaryImg.data[i * 4 + 3] = 255;
+        }
+        ctxGray.putImageData(grayImg, 0, 0);
+
+        let binStart = performance.now();
+        function animateBin(now) {
+          if (state !== "binarizacao") return;
+          const progress = Math.min(1, (now - binStart) / BINARIZATION_MS);
+          ctxBinary.globalAlpha = progress;
+          ctxBinary.putImageData(binaryImg, 0, 0);
+          ctxBinary.globalAlpha = 1.0;
+          if (progress < 1) requestAnimationFrame(animateBin);
+          else {
+            state = "pulsos";
+            runPulseAnimation();
+          }
+        }
+        requestAnimationFrame(animateBin);
+      }
+
+      function runPulseAnimation() {
+        phaseInfo.textContent = "Fase: pulsos";
+        const pulseStart = performance.now();
+        const channelActivity = new Array(28).fill(0);
+        for (let r = 0; r < 28; r++)
+          for (let c = 0; c < 56; c++)
+            if (traceData.pulses[c][r] === 1) channelActivity[r]++;
+        const topChannel = channelActivity.indexOf(
+          Math.max(...channelActivity),
+        );
+
+        pulseOscilloscope.innerHTML = "";
+        for (let c = 0; c < 56; c++) {
+          const line = document.createElement("div");
+          line.className = "pulse-line";
+          line.style.left = `${(c / 56) * 100}%`;
+          line.style.height = "0%";
+          line.dataset.col = c;
+          line.dataset.val = traceData.pulses[c][topChannel];
+          pulseOscilloscope.appendChild(line);
+        }
+
+        function animatePulse(now) {
+          if (state !== "pulsos") return;
+          const elapsed = now - pulseStart;
+          const progress = Math.min(1, elapsed / PULSE_SCAN_MS);
+          const currentCol = Math.floor(progress * 56);
+          pulseOscilloscope.querySelectorAll(".pulse-line").forEach((line) => {
+            const c = parseInt(line.dataset.col);
+            if (c <= currentCol && line.dataset.val === "1")
+              line.style.height = "100%";
+          });
+          if (progress < 1) requestAnimationFrame(animatePulse);
+          else {
+            state = "rede";
+            animStartTime = performance.now();
+            requestAnimationFrame(animateNetwork);
+          }
+        }
+        requestAnimationFrame(animatePulse);
+      }
+
+      function updateStepInfo(step) {
+        stepInfo.textContent = `Passo ${step + 1} / 66`;
+        phaseInfo.textContent =
+          step < 56
+            ? step % 2 === 0
+              ? `Fase: entrada — coluna ${step / 2}`
+              : "Fase: entrada — intervalo"
+            : "Fase: flush";
+        sliderLabel.textContent = `Passo ${step + 1}/66`;
+      }
+
+      function animateNetwork(now) {
+        if (state !== "rede" && state !== "readout") return;
+        const elapsed = now - animStartTime;
+        const step = Math.min(65, Math.floor(elapsed / STEP_MS));
+        currentStep = step;
+        updateStepInfo(step);
+        timeSlider.value = step;
+        drawNetwork(step);
+        if (step < 65) animFrameId = requestAnimationFrame(animateNetwork);
+        else {
+          state = "readout";
+          setTimeout(() => {
+            drawReadout();
+            state = "idle";
+            btnSend.disabled = false;
+            timeSlider.value = 65;
+            timeSlider.disabled = false;
+          }, 500);
+        }
+      }
+
+      function renderStep(step) {
+        currentStep = step;
+        updateStepInfo(step);
+        if (step >= 65) drawReadout();
+        else drawNetwork(step);
+      }
+
+      function setupScrub() {
+        timeSlider.addEventListener("input", () => {
+          if (!traceData) return;
+          if (animFrameId) cancelAnimationFrame(animFrameId);
+          scrubMode = true;
+          state = "scrub";
+          renderStep(parseInt(timeSlider.value));
+        });
+        btnLayout.addEventListener("click", () => {
+          layoutName = layoutName === "layout" ? "layout_grid" : "layout";
+          btnLayout.textContent =
+            "Layout: " + (layoutName === "layout" ? "Spring" : "Grade");
+          if (traceData) renderStep(currentStep);
+        });
+      }
+
+      function getW() {
+        return networkCanvas.width / (window.devicePixelRatio || 1);
+      }
+      function getH() {
+        return networkCanvas.height / (window.devicePixelRatio || 1);
+      }
+
+      function getX(type, idx) {
+        const W = getW();
+        if (type === "input") return 0.18 * W;
+        if (type === "reservoir") return (0.28 + 0.52 * L()[idx][0]) * W;
+        if (type === "readout") return 0.95 * W;
+        if (type === "waveform-start") return 0.02 * W;
+      }
+      function getY(type, idx, total) {
+        const H = getH();
+        if (type === "input") return ((idx + 0.5) / total) * H;
+        if (type === "reservoir") return L()[idx][1] * H;
+        if (type === "readout") return ((idx + 0.5) / total) * H;
+      }
+
+      function drawInputWaveform(r, step, pulses, W, H) {
+        const y = getY("input", r, 28);
+        const spacing = H / 28;
+        const pulseHeight = Math.max(2, spacing * 0.4);
+        const xStart = getX("waveform-start", 0);
+        const xEnd = getX("input", r) - 5;
+        const colWidth = (xEnd - xStart) / 56;
+        ctxNet.strokeStyle = "#e0e0e0";
+        ctxNet.lineWidth = 0.5;
+        ctxNet.beginPath();
+        ctxNet.moveTo(xStart, y);
+        ctxNet.lineTo(xEnd, y);
+        ctxNet.stroke();
+        ctxNet.fillStyle = "#2a7fd4";
+        for (let t = 0; t <= step && t < 56; t++) {
+          if (pulses[t][r] === 1) {
+            const x = xStart + t * colWidth;
+            ctxNet.fillRect(
+              x,
+              y - pulseHeight,
+              Math.max(1, colWidth * 0.85),
+              pulseHeight,
+            );
+          }
+        }
+      }
+
+      function drawCurvedEdge(
+        x1,
+        y1,
+        x2,
+        y2,
+        color,
+        lineWidth,
+        alpha,
+        curvatureFactor = 0.5,
+      ) {
+        const dx = x2 - x1,
+          dy = y2 - y1;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < 1) return;
+        const mx = (x1 + x2) / 2,
+          my = (y1 + y2) / 2;
+        const perpX = -dy / dist,
+          perpY = dx / dist;
+        const curvature = Math.min(dist * 0.25, 30) * curvatureFactor;
+        ctxNet.strokeStyle = color;
+        ctxNet.lineWidth = lineWidth;
+        ctxNet.globalAlpha = alpha;
+        ctxNet.beginPath();
+        ctxNet.moveTo(x1, y1);
+        ctxNet.quadraticCurveTo(
+          mx + perpX * curvature,
+          my + perpY * curvature,
+          x2,
+          y2,
+        );
+        ctxNet.stroke();
+      }
+
+      function drawNetwork(step) {
+        const W = getW(),
+          H = getH();
+        ctxNet.clearRect(0, 0, W, H);
+        const N = networkData.n;
+        const states = traceData.states;
+        const pulses = traceData.pulses;
+
+        if (!window.wRef) {
+          const edges = networkData.reservoir_edges;
+          let wVals = [];
+          for (let e = 0; e < edges.src.length; e++)
+            wVals.push(Math.abs(edges.w[e]));
+          wVals.sort((a, b) => a - b);
+          window.wRef = wVals[Math.floor(wVals.length * 0.99)] || 1;
+        }
+        if (!window.sRef) {
+          let allStates = [];
+          for (let s = 0; s < states.length; s++)
+            for (let i = 0; i < N; i++) allStates.push(Math.abs(states[s][i]));
+          allStates.sort((a, b) => a - b);
+          window.sRef = allStates[Math.floor(allStates.length * 0.99)] || 1;
+        }
+        if (!window.cRefIn) {
+          const wIn = networkData.weight_input;
+          let cVals = [];
+          for (let i = 0; i < N; i++)
+            for (let r = 0; r < 28; r++) cVals.push(Math.abs(wIn[i][r] * 2.5));
+          cVals.sort((a, b) => a - b);
+          window.cRefIn = cVals[Math.floor(cVals.length * 0.99)] || 1;
+        }
+
+        const nodeRadius = Math.max(3, Math.min(9, 80 / Math.sqrt(N)));
+        const edges = networkData.reservoir_edges;
+
+        // 1. Sinapses internas (desenhadas primeiro, ficam por trás)
+        let count = 0;
+        for (let e = 0; e < edges.src.length; e++) {
+          const j = edges.src[e],
+            i = edges.dst[e],
+            w = edges.w[e];
+          const rawW = Math.abs(w) / window.wRef;
+          if (rawW < EDGE_CULL) continue;
+          const color = w > 0 ? "#2a7fd4" : "#d9480f";
+          const lw = 0.25 + 1.4 * Math.pow(rawW, 0.6);
+          const alpha = 0.1 + 0.35 * Math.pow(rawW, 0.6);
+          drawCurvedEdge(
+            getX("reservoir", j),
+            getY("reservoir", j, N),
+            getX("reservoir", i),
+            getY("reservoir", i, N),
+            color,
+            lw,
+            alpha,
+            0.5,
+          );
+          if (++count > 20000) count = 0;
+        }
+        ctxNet.globalAlpha = 1.0;
+
+        // 2. Sinapses de entrada (desenhadas POR CIMA das internas, mais visíveis)
+        if (step < 56) {
+          let inCount = 0;
+          for (let r = 0; r < 28; r++) {
+            if (pulses[step][r] === 1) {
+              for (let i = 0; i < N; i++) {
+                const c_in = networkData.weight_input[i][r] * 2.5;
+                const rawCIn = Math.abs(c_in) / window.cRefIn;
+                if (rawCIn < INPUT_WAVEFORM_CULL) continue;
+                const color = c_in > 0 ? "#2a7fd4" : "#d9480f";
+                // Mais grossas e opacas que as internas
+                const lw = 0.8 + 1.8 * Math.pow(rawCIn, 0.5);
+                const alpha = 0.5 + 0.5 * Math.pow(rawCIn, 0.5);
+                drawCurvedEdge(
+                  getX("input", r),
+                  getY("input", r, 28),
+                  getX("reservoir", i),
+                  getY("reservoir", i, N),
+                  color,
+                  lw,
+                  alpha,
+                  0.3,
+                );
+                if (++inCount > 5000) inCount = 0;
+              }
+            }
+          }
+        }
+        ctxNet.globalAlpha = 1.0;
+
+        // 3. Formas de onda de entrada (desenhadas por cima das sinapses)
+        for (let r = 0; r < 28; r++) drawInputWaveform(r, step, pulses, W, H);
+
+        // 4. Nós de entrada
+        ctxNet.font = "9px monospace";
+        ctxNet.textAlign = "right";
+        ctxNet.textBaseline = "middle";
+        for (let r = 0; r < 28; r++) {
+          const active = step < 56 && pulses[step][r] === 1;
+          const ix = getX("input", r),
+            iy = getY("input", r, 28);
+          ctxNet.fillStyle = active ? "#2a7fd4" : "#aaa";
+          ctxNet.beginPath();
+          ctxNet.arc(ix, iy, 5, 0, Math.PI * 2);
+          ctxNet.fill();
+          ctxNet.fillStyle = "#666";
+          ctxNet.fillText(r.toString().padStart(2, "0"), ix - 8, iy);
+        }
+
+        // 5. Nós do reservatório
+        const currentState = states[step];
+        for (let i = 0; i < N; i++) {
+          const rawIntensity = Math.abs(currentState[i]) / window.sRef;
+          const intensity = Math.min(1, Math.pow(rawIntensity, 4));
+          const g = Math.floor(255 * (1 - intensity));
+          ctxNet.fillStyle = `rgb(${g},${g},255)`;
+          ctxNet.strokeStyle = "#9aa";
+          ctxNet.lineWidth = 0.4;
+          ctxNet.beginPath();
+          ctxNet.arc(
+            getX("reservoir", i),
+            getY("reservoir", i, N),
+            nodeRadius,
+            0,
+            Math.PI * 2,
+          );
+          ctxNet.fill();
+          ctxNet.stroke();
+        }
+
+        // 6. Nós de readout
+        for (let k = 0; k < 10; k++) {
+          ctxNet.fillStyle =
+            state === "readout" || state === "scrub" ? "#ddd" : "#eee";
+          ctxNet.strokeStyle = "#aaa";
+          ctxNet.beginPath();
+          ctxNet.arc(
+            getX("readout", k),
+            getY("readout", k, 10),
+            12,
+            0,
+            Math.PI * 2,
+          );
+          ctxNet.fill();
+          ctxNet.stroke();
+          ctxNet.fillStyle = "#000";
+          ctxNet.font = "10px sans-serif";
+          ctxNet.textAlign = "center";
+          ctxNet.textBaseline = "middle";
+          ctxNet.fillText(k, getX("readout", k), getY("readout", k, 10));
+        }
+      }
+
+      function drawReadout() {
+        drawNetwork(65);
+        const N = networkData.n;
+        const features = traceData.features_scaled;
+        const logits = traceData.logits;
+        const pred = traceData.prediction;
+        const wOut = networkData.weight_output;
+        const cRefOut = Math.max(...logits.map(Math.abs)) || 1;
+
+        let count = 0;
+        for (let k = 0; k < 10; k++) {
+          for (let i = 0; i < N; i++) {
+            const c_ki = wOut[k][i] * features[i];
+            if (Math.abs(c_ki) / cRefOut < EDGE_CULL) continue;
+            const color = c_ki > 0 ? "#2a7fd4" : "#d9480f";
+            const lw = 0.4 + 1.6 * Math.min(1, Math.abs(c_ki) / cRefOut);
+            const alpha = 0.2 + 0.45 * Math.min(1, Math.abs(c_ki) / cRefOut);
+            drawCurvedEdge(
+              getX("reservoir", i),
+              getY("reservoir", i, N),
+              getX("readout", k),
+              getY("readout", k, 10),
+              color,
+              lw,
+              alpha,
+            );
+            if (++count > 10000) count = 0;
+          }
+        }
+        ctxNet.globalAlpha = 1.0;
+
+        const maxAbs =
+          Math.max(
+            Math.abs(Math.max(...logits)),
+            Math.abs(Math.min(...logits)),
+          ) || 1;
+        for (let k = 0; k < 10; k++) {
+          const val = logits[k];
+          const intensity = Math.min(1, Math.abs(val) / maxAbs);
+          ctxNet.fillStyle =
+            val >= 0
+              ? `rgba(42,127,212,${0.2 + 0.8 * intensity})`
+              : `rgba(217,72,15,${0.2 + 0.8 * intensity})`;
+          ctxNet.strokeStyle = k === pred ? "#000" : "#555";
+          ctxNet.lineWidth = k === pred ? 3 : 1;
+          ctxNet.beginPath();
+          ctxNet.arc(
+            getX("readout", k),
+            getY("readout", k, 10),
+            12,
+            0,
+            Math.PI * 2,
+          );
+          ctxNet.fill();
+          ctxNet.stroke();
+          ctxNet.fillStyle = "#000";
+          ctxNet.font = "bold 11px sans-serif";
+          ctxNet.textAlign = "center";
+          ctxNet.textBaseline = "middle";
+          ctxNet.fillText(k, getX("readout", k), getY("readout", k, 10));
+        }
+
+        predictionDigit.textContent = pred;
+        for (let k = 0; k < 10; k++) {
+          const negBar = document.getElementById(`logit-neg-${k}`);
+          const posBar = document.getElementById(`logit-pos-${k}`);
+          const val = document.getElementById(`logit-val-${k}`);
+          const row = document.getElementById(`logit-row-${k}`);
+          if (logits[k] >= 0) {
+            posBar.style.width = `${Math.min(50, (logits[k] / maxAbs) * 50)}%`;
+            negBar.style.width = "0%";
+          } else {
+            negBar.style.width = `${Math.min(50, (Math.abs(logits[k]) / maxAbs) * 50)}%`;
+            posBar.style.width = "0%";
+          }
+          val.textContent = logits[k].toFixed(2);
+          row.classList.toggle("max", k === pred);
+        }
+      }
+
+      function drawSparkline(values, color) {
+        const dpr = window.devicePixelRatio || 1;
+        const W = ttSparkline.width / dpr,
+          H = ttSparkline.height / dpr;
+        ctxSpark.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctxSpark.clearRect(0, 0, W, H);
+        if (!values || values.length === 0) return;
+        const min = Math.min(...values),
+          max = Math.max(...values),
+          range = max - min || 1,
+          pad = 3;
+        if (min < 0 && max > 0) {
+          const zeroY = H - pad - ((0 - min) / range) * (H - 2 * pad);
+          ctxSpark.strokeStyle = "rgba(255,255,255,0.15)";
+          ctxSpark.lineWidth = 0.5;
+          ctxSpark.beginPath();
+          ctxSpark.moveTo(0, zeroY);
+          ctxSpark.lineTo(W, zeroY);
+          ctxSpark.stroke();
+        }
+        ctxSpark.strokeStyle = color;
+        ctxSpark.lineWidth = 1.2;
+        ctxSpark.lineJoin = "round";
+        ctxSpark.beginPath();
+        for (let t = 0; t < values.length; t++) {
+          const x = (t / (values.length - 1)) * W;
+          const y = H - pad - ((values[t] - min) / range) * (H - 2 * pad);
+          if (t === 0) ctxSpark.moveTo(x, y);
+          else ctxSpark.lineTo(x, y);
+        }
+        ctxSpark.stroke();
+        const lastY =
+          H - pad - ((values[values.length - 1] - min) / range) * (H - 2 * pad);
+        ctxSpark.fillStyle = color;
+        ctxSpark.beginPath();
+        ctxSpark.arc(W - 1, lastY, 2.5, 0, Math.PI * 2);
+        ctxSpark.fill();
+      }
+
+      function setupTooltip() {
+        networkCanvas.addEventListener("mousemove", (e) => {
+          if (!traceData) {
+            tooltip.style.display = "none";
+            return;
+          }
+          const rect = networkCanvas.getBoundingClientRect();
+          const mx = e.clientX - rect.left,
+            my = e.clientY - rect.top;
+          const N = networkData.n;
+          const nodeRadius = Math.max(3, Math.min(9, 80 / Math.sqrt(N)));
+          const hitRadius = Math.max(nodeRadius + 5, 12);
+          let found = null;
+
+          for (let r = 0; r < 28; r++) {
+            const ix = getX("input", r),
+              iy = getY("input", r, 28);
+            if (Math.hypot(mx - ix, my - iy) < hitRadius) {
+              const history = [];
+              for (let t = 0; t < 66; t++)
+                history.push(t < 56 && traceData.pulses[t][r] === 1 ? 1 : 0);
+              found = {
+                type: "Entrada",
+                idx: r,
+                value:
+                  currentStep < 56 && traceData.pulses[currentStep][r] === 1
+                    ? 2.5
+                    : 0,
+                history,
+                color: "#2a7fd4",
+              };
+              break;
+            }
+          }
+          if (!found) {
+            const currentState = traceData.states[currentStep];
+            for (let i = 0; i < N; i++) {
+              const ix = getX("reservoir", i),
+                iy = getY("reservoir", i, N);
+              if (Math.hypot(mx - ix, my - iy) < hitRadius) {
+                const history = [];
+                for (let t = 0; t < 66; t++)
+                  history.push(traceData.states[t][i]);
+                found = {
+                  type: "Reservatório",
+                  idx: i,
+                  value: currentState[i],
+                  history,
+                  color: "#2a7fd4",
+                };
+                break;
+              }
+            }
+          }
+          if (!found) {
+            for (let k = 0; k < 10; k++) {
+              const ix = getX("readout", k),
+                iy = getY("readout", k, 10);
+              if (Math.hypot(mx - ix, my - iy) < hitRadius + 4) {
+                const history = new Array(66).fill(traceData.logits[k]);
+                found = {
+                  type: "Readout",
+                  idx: k,
+                  value: traceData.logits[k],
+                  history,
+                  color: traceData.logits[k] >= 0 ? "#2a7fd4" : "#d9480f",
+                };
+                break;
+              }
+            }
+          }
+
+          if (found) {
+            tooltip.querySelector(".tt-label").textContent =
+              `${found.type} #${found.idx}`;
+            tooltip.querySelector(".tt-value").textContent =
+              found.value.toFixed(4);
+            drawSparkline(found.history, found.color);
+            tooltip.style.display = "block";
+            let tx = e.clientX - rect.left + 14,
+              ty = e.clientY - rect.top - 10;
+            const ttRect = tooltip.getBoundingClientRect();
+            if (tx + ttRect.width > rect.width)
+              tx = e.clientX - rect.left - ttRect.width - 14;
+            if (ty + ttRect.height > rect.height)
+              ty = rect.height - ttRect.height - 10;
+            if (ty < 0) ty = 10;
+            tooltip.style.left = tx + "px";
+            tooltip.style.top = ty + "px";
+          } else {
+            tooltip.style.display = "none";
+          }
+        });
+        networkCanvas.addEventListener("mouseleave", () => {
+          tooltip.style.display = "none";
+        });
+      }
+
+      init();
+    </script>
+  </body>
+</html>
